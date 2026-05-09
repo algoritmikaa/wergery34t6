@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sideway Racer</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #1a1a2e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 800px;
+      height: 500px;
+    }
+    canvas {
+      display: block;
+      background: #000;
+      border: 3px solid #e94560;
+      border-radius: 8px;
+    }
+    /* Overlay menus */
+    .menu-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      border-radius: 8px;
+      gap: 15px;
+    }
+    .hidden {
+      display: none;
+    }
+    .menu-btn {
+      background: #e94560;
+      border: none;
+      color: white;
+      padding: 12px 30px;
+      font-size: 1.2rem;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: 0.3s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      min-width: 180px;
+    }
+    .menu-btn:hover {
+      background: #c23152;
+      transform: scale(1.05);
+    }
+    .level-btn {
+      background: #0f3460;
+      min-width: 60px;
+      padding: 10px;
+    }
+    .level-btn.locked {
+      background: #555;
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    .level-btn.locked:hover {
+      background: #555;
+      transform: none;
+    }
+    h1 {
+      font-size: 3rem;
+      color: #e94560;
+      text-shadow: 2px 2px 4px black;
+      margin-bottom: 10px;
+    }
+    h2 {
+      color: #e94560;
+      margin-bottom: 5px;
+    }
+    .controls-text {
+      text-align: left;
+      background: rgba(0,0,0,0.5);
+      padding: 15px;
+      border-radius: 10px;
+      max-width: 400px;
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+  <!-- Main Menu -->
+  <div id="mainMenu" class="menu-overlay">
+    <h1>🏎️ SIDEWAY RACER</h1>
+    <button class="menu-btn" id="btnNewGame">New Game</button>
+    <button class="menu-btn" id="btnLevels">Levels</button>
+    <button class="menu-btn" id="btnHowToPlay">How to Play</button>
+  </div>
+
+  <!-- Level Select Menu -->
+  <div id="levelMenu" class="menu-overlay hidden">
+    <h2>SELECT LEVEL</h2>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;" id="levelButtons">
+      <!-- Buttons will be generated dynamically -->
+    </div>
+    <button class="menu-btn" id="btnBackFromLevels" style="margin-top:20px;">Back</button>
+  </div>
+
+  <!-- How to Play -->
+  <div id="howToPlayMenu" class="menu-overlay hidden">
+    <h2>HOW TO PLAY</h2>
+    <div class="controls-text">
+      <p><strong>⬆️⬇️ / W S</strong> — Move car up/down</p>
+      <p><strong>Esc / P</strong> — Pause</p>
+      <p>Avoid obstacles and reach the distance goal!</p>
+      <p>You have <span style="color:red;">❤️ 3 lives</span>.</p>
+    </div>
+    <button class="menu-btn" id="btnBackFromHowTo">Back</button>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pauseMenu" class="menu-overlay hidden">
+    <h2>PAUSED</h2>
+    <button class="menu-btn" id="btnResume">Resume</button>
+    <button class="menu-btn" id="btnRestart">Restart</button>
+    <button class="menu-btn" id="btnMainMenuPause">Main Menu</button>
+  </div>
+
+  <!-- Win Screen -->
+  <div id="winScreen" class="menu-overlay hidden">
+    <h2>🏆 LEVEL COMPLETE!</h2>
+    <button class="menu-btn" id="btnNextLevel">Next Level</button>
+    <button class="menu-btn" id="btnMainMenuWin">Main Menu</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameOverScreen" class="menu-overlay hidden">
+    <h2>💥 GAME OVER</h2>
+    <button class="menu-btn" id="btnRetry">Retry</button>
+    <button class="menu-btn" id="btnMainMenuLose">Main Menu</button>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ---------- DOM элементы ----------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('game-wrapper');
+
+    // Меню
+    const mainMenu = document.getElementById('mainMenu');
+    const levelMenu = document.getElementById('levelMenu');
+    const howToPlayMenu = document.getElementById('howToPlayMenu');
+    const pauseMenu = document.getElementById('pauseMenu');
+    const winScreen = document.getElementById('winScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+
+    // Кнопки главного меню
+    document.getElementById('btnNewGame').addEventListener('click', startNewGame);
+    document.getElementById('btnLevels').addEventListener('click', showLevelMenu);
+    document.getElementById('btnHowToPlay').addEventListener('click', () => {
+      showOnly(howToPlayMenu);
+    });
+    document.getElementById('btnBackFromHowTo').addEventListener('click', () => {
+      showOnly(mainMenu);
+    });
+
+    // Level menu
+    document.getElementById('btnBackFromLevels').addEventListener('click', () => {
+      showOnly(mainMenu);
+    });
+
+    // Pause
+    document.getElementById('btnResume').addEventListener('click', resumeGame);
+    document.getElementById('btnRestart').addEventListener('click', restartLevel);
+    document.getElementById('btnMainMenuPause').addEventListener('click', goToMainMenu);
+
+    // Win
+    document.getElementById('btnNextLevel').addEventListener('click', nextLevel);
+    document.getElementById('btnMainMenuWin').addEventListener('click', goToMainMenu);
+
+    // Game Over
+    document.getElementById('btnRetry').addEventListener('click', restartLevel);
+    document.getElementById('btnMainMenuLose').addEventListener('click', goToMainMenu);
+
+    // ---------- Игровые переменные ----------
+    const TOTAL_LEVELS = 5;
+    const ROAD_LANES = 3;
+    const LANE_Y = [180, 260, 340]; // Y-координаты центров трёх полос
+    const CAR_WIDTH = 60;
+    const CAR_HEIGHT = 30;
+    let gameState = {
+      active: false,
+      paused: false,
+      currentLevel: 1,
+      lives: 3,
+      distance: 0,
+      targetDistance: 0,
+      carY: LANE_Y[1],  // старт в средней полосе
+      obstacles: [],
+      invincible: false,
+      invincibleTimer: 0,
+      speedBase: 4,
+      speed: 4,
+      spawnRate: 60,    // кадры между спавном препятствий
+      spawnCounter: 0,
+      levelSettings: null,
+    };
+
+    // Настройки уровней (сложность растёт)
+    const levelConfig = {
+      1: { targetDistance: 1000, speed: 4, spawnRate: 70, obstacleTypes: ['rock','cone'] },
+      2: { targetDistance: 1500, speed: 5.5, spawnRate: 55, obstacleTypes: ['rock','cone','barrel'] },
+      3: { targetDistance: 2000, speed: 7, spawnRate: 45, obstacleTypes: ['rock','cone','barrel','enemyCar'] },
+      4: { targetDistance: 2500, speed: 8.5, spawnRate: 35, obstacleTypes: ['rock','cone','barrel','enemyCar'] },
+      5: { targetDistance: 3000, speed: 10, spawnRate: 25, obstacleTypes: ['rock','cone','barrel','enemyCar'] },
+    };
+
+    // Ввод
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (gameState.active && !gameState.paused) {
+          pauseGame();
+        } else if (gameState.paused) {
+          resumeGame();
+        }
+        e.preventDefault();
+      }
+      // Блокируем скролл на стрелках во время игры
+      if (gameState.active && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','W','s','S','a','A','d','D'].includes(e.key)) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', e => {
+      keys[e.key] = false;
+    });
+
+    // Управление мышкой для кнопок (уже через onclick)
+    // localStorage
+    function getUnlockedLevels() {
+      const saved = localStorage.getItem('unlockedLevels');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+      return [1]; // первый уровень всегда доступен
+    }
+    function saveUnlockedLevels(arr) {
+      localStorage.setItem('unlockedLevels', JSON.stringify(arr));
+    }
+    function unlockLevel(levelNum) {
+      const unlocked = getUnlockedLevels();
+      if (levelNum <= TOTAL_LEVELS && !unlocked.includes(levelNum)) {
+        unlocked.push(levelNum);
+        saveUnlockedLevels(unlocked);
+      }
+    }
+
+    // ---------- Функции переключения меню ----------
+    function hideAllMenus() {
+      mainMenu.classList.add('hidden');
+      levelMenu.classList.add('hidden');
+      howToPlayMenu.classList.add('hidden');
+      pauseMenu.classList.add('hidden');
+      winScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+    }
+    function showOnly(menuDiv) {
+      hideAllMenus();
+      menuDiv.classList.remove('hidden');
+    }
+    function showLevelMenu() {
+      const unlocked = getUnlockedLevels();
+      const container = document.getElementById('levelButtons');
+      container.innerHTML = '';
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'menu-btn level-btn' + (unlocked.includes(i) ? '' : ' locked');
+        btn.textContent = i;
+        if (unlocked.includes(i)) {
+          btn.addEventListener('click', () => startLevel(i));
+        }
+        container.appendChild(btn);
+      }
+      showOnly(levelMenu);
+    }
+
+    // ---------- Старт / рестарт ----------
+    function startNewGame() {
+      startLevel(1);
+    }
+    function startLevel(levelNum) {
+      gameState.currentLevel = levelNum;
+      const cfg = levelConfig[levelNum];
+      gameState.levelSettings = cfg;
+      gameState.speed = cfg.speed;
+      gameState.spawnRate = cfg.spawnRate;
+      gameState.targetDistance = cfg.targetDistance;
+      gameState.distance = 0;
+      gameState.lives = 3;
+      gameState.carY = LANE_Y[1];
+      gameState.obstacles = [];
+      gameState.invincible = false;
+      gameState.invincibleTimer = 0;
+      gameState.spawnCounter = 0;
+      gameState.active = true;
+      gameState.paused = false;
+      hideAllMenus();
+    }
+
+    function restartLevel() {
+      startLevel(gameState.currentLevel);
+    }
+    function nextLevel() {
+      if (gameState.currentLevel < TOTAL_LEVELS) {
+        startLevel(gameState.currentLevel + 1);
+      } else {
+        goToMainMenu(); // прошли все уровни
+      }
+    }
+    function goToMainMenu() {
+      gameState.active = false;
+      gameState.paused = false;
+      hideAllMenus();
+      showOnly(mainMenu);
+    }
+    function pauseGame() {
+      if (gameState.active) {
+        gameState.paused = true;
+        showOnly(pauseMenu);
+      }
+    }
+    function resumeGame() {
+      if (gameState.active && gameState.paused) {
+        gameState.paused = false;
+        hideAllMenus();
+      }
+    }
+
+    // ---------- Игровая логика ----------
+    // Отрисовка препятствий разного типа
+    function drawObstacle(obs) {
+      ctx.save();
+      switch(obs.type) {
+        case 'rock':
+          ctx.fillStyle = '#7f8c8d';
+          ctx.beginPath();
+          ctx.arc(obs.x + obs.w/2, obs.y + obs.h/2, obs.w/2, 0, Math.PI*2);
+          ctx.fill();
+          ctx.strokeStyle = '#2c3e50';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          break;
+        case 'cone':
+          ctx.fillStyle = '#e67e22';
+          ctx.beginPath();
+          ctx.moveTo(obs.x + obs.w/2, obs.y);
+          ctx.lineTo(obs.x, obs.y + obs.h);
+          ctx.lineTo(obs.x + obs.w, obs.y + obs.h);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#d35400';
+          ctx.stroke();
+          break;
+        case 'barrel':
+          ctx.fillStyle = '#8B4513';
+          ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+          ctx.strokeStyle = '#3e2723';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+          ctx.fillStyle = '#A0522D';
+          ctx.fillRect(obs.x+4, obs.y, 6, obs.h);
+          ctx.fillRect(obs.x+obs.w-10, obs.y, 6, obs.h);
+          break;
+        case 'enemyCar':
+          ctx.fillStyle = '#3498db';
+          ctx.fillRect(obs.x, obs.y, obs.w, obs.h-10);
+          ctx.fillStyle = '#2980b9';
+          ctx.fillRect(obs.x+10, obs.y-5, obs.w-20, 8);
+          ctx.fillStyle = '#1abc9c';
+          ctx.fillRect(obs.x+5, obs.y-2, 15, 8);
+          ctx.fillRect(obs.x+obs.w-20, obs.y-2, 15, 8);
+          ctx.fillStyle = 'black';
+          ctx.fillRect(obs.x-3, obs.y+5, 8, 12);
+          ctx.fillRect(obs.x+obs.w-5, obs.y+5, 8, 12);
+          break;
+      }
+      ctx.restore();
+    }
+
+    function spawnObstacle() {
+      const cfg = gameState.levelSettings;
+      const types = cfg.obstacleTypes;
+      const type = types[Math.floor(Math.random() * types.length)];
+      const w = type === 'rock' ? 30 : (type === 'cone' ? 28 : (type === 'barrel' ? 26 : 50));
+      const h = type === 'rock' ? 30 : (type === 'cone' ? 35 : (type === 'barrel' ? 40 : 30));
+      const laneIndex = Math.floor(Math.random() * ROAD_LANES);
+      const y = LANE_Y[laneIndex] - h/2;
+      const obs = {
+        type: type,
+        x: 820 + Math.random() * 100,
+        y: y,
+        w: w,
+        h: h,
+      };
+      gameState.obstacles.push(obs);
+    }
+
+    function checkCollisions() {
+      // Границы машины игрока
+      const carRect = {
+        x: 100,  // фиксированное положение машины по X
+        y: gameState.carY - CAR_HEIGHT/2,
+        w: CAR_WIDTH,
+        h: CAR_HEIGHT,
+      };
+      for (let i = gameState.obstacles.length-1; i >= 0; i--) {
+        const obs = gameState.obstacles[i];
+        if (obs.x + obs.w < carRect.x || obs.x > carRect.x + carRect.w ||
+            obs.y + obs.h < carRect.y || obs.y > carRect.y + carRect.h) {
+          continue;
+        }
+        // Столкновение
+        if (!gameState.invincible) {
+          gameState.lives--;
+          gameState.invincible = true;
+          gameState.invincibleTimer = 90; // ~1.5 сек при 60 fps
+          if (gameState.lives <= 0) {
+            gameState.active = false;
+            gameState.paused = false;
+            showOnly(gameOverScreen);
+            return;
+          }
+        }
+        // Удаляем препятствие, чтобы избежать повторных срабатываний в этом кадре
+        gameState.obstacles.splice(i,1);
+      }
+    }
+
+    function update() {
+      if (!gameState.active || gameState.paused) return;
+
+      // Движение машины игрока по вертикали
+      const MOVE_SPEED = 5;
+      if (keys['ArrowUp'] || keys['w'] || keys['W']) {
+        gameState.carY -= MOVE_SPEED;
+      }
+      if (keys['ArrowDown'] || keys['s'] || keys['S']) {
+        gameState.carY += MOVE_SPEED;
+      }
+      // Ограничение по полосам (верхняя/нижняя границы)
+      const minY = LANE_Y[0] - CAR_HEIGHT/2;
+      const maxY = LANE_Y[2] + CAR_HEIGHT/2;
+      if (gameState.carY < minY) gameState.carY = minY;
+      if (gameState.carY > maxY) gameState.carY = maxY;
+
+      // Увеличение пройденного расстояния
+      gameState.distance += gameState.speed;
+
+      // Спавн препятствий
+      gameState.spawnCounter++;
+      if (gameState.spawnCounter >= gameState.spawnRate) {
+        gameState.spawnCounter = 0;
+        spawnObstacle();
+      }
+
+      // Движение препятствий
+      for (let i = gameState.obstacles.length-1; i >= 0; i--) {
+        gameState.obstacles[i].x -= gameState.speed;
+        if (gameState.obstacles[i].x + gameState.obstacles[i].w < 0) {
+          gameState.obstacles.splice(i,1);
+        }
+      }
+
+      // Проверка столкновений
+      checkCollisions();
+
+      // Проверка победы
+      if (gameState.distance >= gameState.targetDistance) {
+        gameState.active = false;
+        gameState.paused = false;
+        // Разблокируем следующий уровень
+        unlockLevel(gameState.currentLevel + 1);
+        showOnly(winScreen);
+        return;
+      }
+
+      // Таймер неуязвимости
+      if (gameState.invincible) {
+        gameState.invincibleTimer--;
+        if (gameState.invincibleTimer <= 0) {
+          gameState.invincible = false;
+        }
+      }
+    }
+
+    // Отрисовка игры
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Небо
+      const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+      gradient.addColorStop(0, '#87CEEB');
+      gradient.addColorStop(1, '#4ca1af');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 800, 300);
+
+      // Дорога
+      ctx.fillStyle = '#333';
+      ctx.fillRect(0, 150, 800, 200);
+      // Разметка
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i++) {
+        let laneY = LANE_Y[i];
+        ctx.beginPath();
+        ctx.moveTo(0, laneY);
+        ctx.lineTo(800, laneY);
+        ctx.stroke();
+      }
+      // Прерывистая линия на средней полосе? Можно для эстетики
+      ctx.strokeStyle = '#f1c40f';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([20, 15]);
+      ctx.beginPath();
+      ctx.moveTo(0, LANE_Y[1]);
+      ctx.lineTo(800, LANE_Y[1]);
+      ctx.stroke();
+      ctx.setLineDash([]); // сброс
+
+      // Обочина
+      ctx.fillStyle = '#2ecc71';
+      ctx.fillRect(0, 140, 800, 10);
+      ctx.fillRect(0, 350, 800, 10);
+
+      // Машина игрока (с эффектом мигания при неуязвимости)
+      if (!gameState.invincible || Math.floor(Date.now() / 100) % 2 === 0) {
+        const carX = 100;
+        const carY = gameState.carY;
+        ctx.fillStyle = '#e74c3c';
+        ctx.fillRect(carX, carY - CAR_HEIGHT/2, CAR_WIDTH, CAR_HEIGHT);
+        // Окна
+        ctx.fillStyle = '#1abc9c';
+        ctx.fillRect(carX + 10, carY - CAR_HEIGHT/2 + 4, 15, 10);
+        ctx.fillRect(carX + CAR_WIDTH - 25, carY - CAR_HEIGHT/2 + 4, 15, 10);
+        // Колёса
+        ctx.fillStyle = '#111';
+        ctx.fillRect(carX + 5, carY - CAR_HEIGHT/2 - 5, 12, 8);
+        ctx.fillRect(carX + CAR_WIDTH - 17, carY - CAR_HEIGHT/2 - 5, 12, 8);
+        ctx.fillRect(carX + 5, carY + CAR_HEIGHT/2 - 3, 12, 8);
+        ctx.fillRect(carX + CAR_WIDTH - 17, carY + CAR_HEIGHT/2 - 3, 12, 8);
+      }
+
+      // Препятствия
+      gameState.obstacles.forEach(obs => drawObstacle(obs));
+
+      // HUD
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 20px "Segoe UI"';
+      ctx.fillText(`Level: ${gameState.currentLevel}`, 20, 40);
+      ctx.fillText(`Dist: ${Math.floor(gameState.distance)} / ${gameState.targetDistance}`, 20, 70);
+      let hearts = '';
+      for (let i = 0; i < gameState.lives; i++) hearts += '❤️';
+      ctx.fillText(hearts, 650, 40);
+    }
+
+    // Игровой цикл
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Запуск (показываем меню)
+    showOnly(mainMenu);
+    gameLoop();
+  })();
+</script>
+</body>
+</html>
